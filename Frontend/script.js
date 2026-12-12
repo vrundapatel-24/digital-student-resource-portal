@@ -505,7 +505,7 @@ async function loadDashboardData() {
             examsResponse
         ] = await Promise.allSettled([
 
-            apiRequest("/courses"),
+            apiRequest("/demo-courses")
             apiRequest("/resources"),
             apiRequest("/study/tasks"),
             apiRequest("/study/progress"),

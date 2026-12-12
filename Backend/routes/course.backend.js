@@ -131,7 +131,7 @@ router.get("/file-url", (req, res) => {
         res.json({
             success: true,
             mode,
-            url: `${req.protocol}://${req.get("host")}/api/courses/file?key=${encodeURIComponent(key)}&mode=${mode}`,
+            url: `${req.protocol}://${req.get("host")}/api/demo_courses/file?key=${encodeURIComponent(key)}&mode=${mode}`,
             fileName: path.basename(filePath),
             fileType: path.extname(filePath).slice(1)
         });

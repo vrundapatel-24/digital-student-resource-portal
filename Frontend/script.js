@@ -1141,7 +1141,7 @@ async function viewCourseFile(
 
         const response =
             await fetch(
-                `${API_BASE}/demo-courses/file-url?key=${encodeURIComponent(key)}&mode=download`
+               `${API_BASE}/demo-courses/file-url?key=${encodeURIComponent(key)}&mode=view
             );
 
 

@@ -4,7 +4,7 @@
    CONFIGURATION
 ===================================================== */
 
-const API_BASE = "https://digital-student-resource-portal.onrender.com/api";
+const API_BASE = "https://dsrp-backend.onrender.com/api";
 
 /* =====================================================
    PERSONAL MY STUDY STORAGE

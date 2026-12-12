@@ -496,24 +496,25 @@ async function loadDashboardData() {
 
     try {
 
-        const [
-            coursesResponse,
-            resourcesResponse,
-            tasksResponse,
-            progressResponse,
-            streakResponse,
-            examsResponse
-        ] = await Promise.allSettled([
+      ```js
+const [
+    coursesResponse,
+    resourcesResponse,
+    tasksResponse,
+    progressResponse,
+    streakResponse,
+    examsResponse
+] = await Promise.allSettled([
 
-            apiRequest("/demo-courses")
-            apiRequest("/resources"),
-            apiRequest("/study/tasks"),
-            apiRequest("/study/progress"),
-            apiRequest("/study/streak"),
-            apiRequest("/exams")
+    apiRequest("/demo-courses"),
+    apiRequest("/resources"),
+    apiRequest("/study/tasks"),
+    apiRequest("/study/progress"),
+    apiRequest("/study/streak"),
+    apiRequest("/exams")
 
-        ]);
-
+]);
+```
 
         state.courses =
             coursesResponse.status === "fulfilled" &&

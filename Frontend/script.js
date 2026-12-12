@@ -496,7 +496,6 @@ async function loadDashboardData() {
 
     try {
 
-      ```js
 const [
     coursesResponse,
     resourcesResponse,

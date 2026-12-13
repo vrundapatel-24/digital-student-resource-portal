@@ -513,7 +513,6 @@ const [
     apiRequest("/exams")
 
 ]);
-```
 
         state.courses =
             coursesResponse.status === "fulfilled" &&

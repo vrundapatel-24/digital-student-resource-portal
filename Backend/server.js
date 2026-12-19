@@ -25,6 +25,7 @@ const authRoutes = require("./routes/auth");
 app.use("/api/study", studyRoutes);
 app.use("/api/exams", examRoutes);
 app.use("/api/demo-courses", courseBackendRoutes);
+app.use("/api/courses", courseBackendRoutes);
 app.use("/api/resources", resourceRoutes);
 app.use("/api/practical", practicalRoutes);
 app.use("/api/auth", authRoutes);

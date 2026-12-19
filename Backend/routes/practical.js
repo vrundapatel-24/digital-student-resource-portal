@@ -1,272 +1,177 @@
 const express = require("express");
-
-const {
-    ListObjectsV2Command,
-    GetObjectCommand
-} = require("@aws-sdk/client-s3");
-
-const {
-    getSignedUrl
-} = require("@aws-sdk/s3-request-presigner");
-
-const {
-    s3
-} = require("../services/s3");
+const fs = require("fs");
+const path = require("path");
 
 const router = express.Router();
 
-const BUCKET =
-    process.env.S3_BUCKET_NAME;
+// Local Practical Folder
+const PRACTICAL_FOLDER = path.join(
+    __dirname,
+    "..",
+    "demo-files",
+    "Practicals"
+);
+
+console.log("Practical folder path:", PRACTICAL_FOLDER);
+console.log(
+    "Practical folder exists:",
+    fs.existsSync(PRACTICAL_FOLDER)
+);
 
 
-/* =====================================================
-   LIST PRACTICAL FILES
-   GET /api/practical
-===================================================== */
+// ========================================
+// LIST PRACTICAL FILES
+// GET /api/practical
+// ========================================
 
-router.get("/", async (req, res) => {
-
+router.get("/", (req, res) => {
     try {
+        const files = [];
 
-        const command =
-            new ListObjectsV2Command({
-                Bucket: BUCKET,
-                Prefix: "practicals/"
+        function readFiles(folder, relativeFolder = "") {
+            const items = fs.readdirSync(folder);
+
+            items.forEach((item) => {
+                const fullPath = path.join(folder, item);
+                const relativePath = path.join(relativeFolder, item);
+                const stat = fs.statSync(fullPath);
+
+                if (stat.isDirectory()) {
+                    readFiles(fullPath, relativePath);
+                } else {
+                    const key =
+                        "practicals/" +
+                        relativePath.replace(/\\/g, "/");
+
+                    files.push({
+                        name: item,
+                        key: key,
+                        s3_key: key,
+                        size: stat.size,
+                        size_bytes: stat.size,
+                        lastModified: stat.mtime,
+                        type: path.extname(item).toLowerCase()
+                    });
+                }
             });
+        }
 
-        const response =
-            await s3.send(command);
-
-        const files =
-            (response.Contents || [])
-                .filter(file =>
-                    file.Key &&
-                    !file.Key.endsWith("/")
-                )
-                .map(file => ({
-                    name:
-                        file.Key.split("/").pop(),
-
-                    key:
-                        file.Key,
-
-                    s3_key:
-                        file.Key,
-
-                    size:
-                        file.Size || 0,
-
-                    size_bytes:
-                        file.Size || 0,
-
-                    lastModified:
-                        file.LastModified,
-
-                    type:
-                        getFileExtension(
-                            file.Key
-                        )
-                }));
-
+        if (fs.existsSync(PRACTICAL_FOLDER)) {
+            readFiles(PRACTICAL_FOLDER);
+        }
 
         res.json({
             success: true,
-            files
+            mode: "demo",
+            files: files
         });
 
     } catch (error) {
-
-        console.error(
-            "Practicals error:",
-            error
-        );
+        console.error("Practical loading error:", error);
 
         res.status(500).json({
             success: false,
-            message:
-                "Failed to load practicals.",
-            error:
-                error.message
+            message: "Failed to load practicals."
         });
-
     }
-
 });
 
 
-/* =====================================================
-   PRACTICAL FILE URL
-   GET /api/practical/url?key=...
-===================================================== */
+// ========================================
+// GENERATE PRACTICAL VIEW URL
+// GET /api/practical/url?key=...
+// ========================================
 
-router.get(
-    "/url",
-    async (req, res) => {
+router.get("/url", (req, res) => {
+    const key = String(req.query.key || "");
 
-        try {
+    if (!key.startsWith("practicals/")) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid practical file key."
+        });
+    }
 
-            const key =
-                String(
-                    req.query.key || ""
-                );
+    const baseUrl =
+        process.env.RENDER_EXTERNAL_URL ||
+        `${req.protocol}://${req.get("host")}`;
 
-            if (
-                !key.startsWith(
-                    "practicals/"
-                )
-            ) {
-
-                return res.status(400).json({
-                    success: false,
-                    message:
-                        "Invalid practical file."
-                });
-
-            }
+    res.json({
+        success: true,
+        url: `${baseUrl}/api/practical/file?key=${encodeURIComponent(key)}`
+    });
+});
 
 
-            const command =
-                new GetObjectCommand({
-                    Bucket: BUCKET,
-                    Key: key
-                });
+// ========================================
+// GENERATE PRACTICAL DOWNLOAD URL
+// GET /api/practical/download?key=...
+// ========================================
+
+router.get("/download", (req, res) => {
+    const key = String(req.query.key || "");
+
+    if (!key.startsWith("practicals/")) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid practical file key."
+        });
+    }
+
+    const baseUrl =
+        process.env.RENDER_EXTERNAL_URL ||
+        `${req.protocol}://${req.get("host")}`;
+
+    res.json({
+        success: true,
+        url: `${baseUrl}/api/practical/file?key=${encodeURIComponent(key)}&mode=download`
+    });
+});
 
 
-            const url =
-                await getSignedUrl(
-                    s3,
-                    command,
-                    {
-                        expiresIn: 300
-                    }
-                );
+// ========================================
+// OPEN OR DOWNLOAD PRACTICAL PDF
+// GET /api/practical/file?key=...
+// ========================================
 
+router.get("/file", (req, res) => {
+    try {
+        const key = String(req.query.key || "");
 
-            res.json({
-                success: true,
-                url
-            });
-
-        } catch (error) {
-
-            console.error(
-                "Practical URL error:",
-                error
-            );
-
-            res.status(500).json({
-                success: false,
-                message:
-                    "Failed to create practical URL.",
-                error:
-                    error.message
-            });
-
+        if (!key.startsWith("practicals/")) {
+            return res.status(400).send("Invalid practical file key.");
         }
 
-    }
-);
+        const relativePath = key.slice("practicals/".length);
 
+        const basePath = path.resolve(PRACTICAL_FOLDER);
+        const filePath = path.resolve(basePath, relativePath);
 
-/* =====================================================
-   PRACTICAL DOWNLOAD
-   GET /api/practical/download?key=...
-===================================================== */
-
-router.get(
-    "/download",
-    async (req, res) => {
-
-        try {
-
-            const key =
-                String(
-                    req.query.key || ""
-                );
-
-            if (
-                !key.startsWith(
-                    "practicals/"
-                )
-            ) {
-
-                return res.status(400).json({
-                    success: false,
-                    message:
-                        "Invalid practical file."
-                });
-
-            }
-
-
-            const command =
-                new GetObjectCommand({
-                    Bucket: BUCKET,
-                    Key: key,
-                    ResponseContentDisposition:
-                        "attachment"
-                });
-
-
-            const url =
-                await getSignedUrl(
-                    s3,
-                    command,
-                    {
-                        expiresIn: 300
-                    }
-                );
-
-
-            res.json({
-                success: true,
-                url
-            });
-
-        } catch (error) {
-
-            console.error(
-                "Practical download error:",
-                error
-            );
-
-            res.status(500).json({
-                success: false,
-                message:
-                    "Failed to create practical download URL.",
-                error:
-                    error.message
-            });
-
+        if (!filePath.startsWith(basePath + path.sep)) {
+            return res.status(403).send("Access denied.");
         }
 
+        if (
+            !fs.existsSync(filePath) ||
+            !fs.statSync(filePath).isFile()
+        ) {
+            return res.status(404).send("Practical file not found.");
+        }
+
+        if (req.query.mode === "download") {
+            return res.download(filePath);
+        }
+
+        res.sendFile(filePath);
+
+    } catch (error) {
+        console.error("Practical file error:", error);
+
+        res.status(500).send(
+            "Unable to open practical file."
+        );
     }
-);
-
-
-/* =====================================================
-   FILE EXTENSION
-===================================================== */
-
-function getFileExtension(
-    fileName
-) {
-
-    const name =
-        String(fileName || "");
-
-    const index =
-        name.lastIndexOf(".");
-
-    if (index === -1) {
-        return "FILE";
-    }
-
-    return name
-        .substring(index + 1)
-        .toUpperCase();
-
-}
+});
 
 
 module.exports = router;
